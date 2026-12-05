@@ -148,7 +148,7 @@ contract OmnichainEscrowSpoke is CCIPReceiver, ILocalSpoke, Ownable2Step, Pausab
         return s_deposits[globalPaymentId];
     }
 
-    function isSupportedToken(address token) public view returns (bool) {
+    function isSupportedToken(address token) public view virtual returns (bool) {
         return token == address(usdcToken);
     }
 
