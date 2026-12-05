@@ -28,7 +28,7 @@ contract DualStablecoinEscrowSpoke is OmnichainEscrowSpoke {
         usdtToken = usdt;
     }
 
-    function isSupportedToken(address token) public view override returns (bool) {
+    function isSupportedToken(address token) public view virtual override returns (bool) {
         return super.isSupportedToken(token) || token == usdtToken;
     }
 }

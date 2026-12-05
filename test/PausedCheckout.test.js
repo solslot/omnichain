@@ -17,7 +17,7 @@ describe("Paused checkout deployment", function () {
     for (const network of [base, ethereum]) {
       spokes.push(await ethers.deployContract("PausedCheckoutEscrow", [
         router.target, network.selector, usdc.target, usdt.target, merchant.address,
-        base.selector, gateway.target, 500000, 604800
+        base.selector, gateway.target, 500000, 604800, 1, 1
       ]));
     }
     const [baseSpoke, ethereumSpoke] = spokes;
@@ -50,5 +50,26 @@ describe("Paused checkout deployment", function () {
       expect(await contract.paused()).to.equal(true);
       await expect(contract.unpause()).to.be.revertedWith("Ownable: caller is not the owner");
     }
+  });
+  it('blocks direct unsupported or below-minimum deposits on-chain, before funds leave the buyer', async()=>{
+    const [owner,buyer,merchant]=await ethers.getSigners();
+    const r=await ethers.deployContract('MockRouter'), u=await ethers.deployContract('MockUSDC');
+    const t=await ethers.deployContract('MockNoReturnUSD',[6]);
+    const args=[r.target,ethereum.selector,u.target,t.target,merchant.address,base.selector,owner.address,500000,604800];
+    await expect(ethers.deployContract('PausedCheckoutEscrow',[...args,0,0])).to.be.reverted;
+    const s=await ethers.deployContract('PausedCheckoutEscrow',[...args,2500000,0]);
+    expect(await s.minimumDepositAmount(t.target)).to.equal(0);
+    expect(await s.isSupportedToken(t.target)).to.equal(false);
+    expect(await s.minimumDepositAmount(u.target)).to.equal(2500000);
+    await s.unpause();
+    for (const tok of [u,t]) {await tok.mint(buyer.address,3000000);await tok.connect(buyer).approve(s.target,3000000);}
+    const terms=(tok,amt)=>[tok.target,...['p','order','batch','collection','deed','vault','dest'].map(ethers.id),amt,2,expires];
+    const expires=(await ethers.provider.getBlock('latest')).timestamp+600;
+    for(const [tok,amount] of [[u,1000000],[u,2499999],[t,3000000]]) {
+      await expect(s.quoteDepositFee(...terms(tok,amount),buyer.address)).to.be.revertedWithCustomError(s,'InvalidPayment');
+      await expect(s.connect(buyer).depositPayment(...terms(tok,amount))).to.be.revertedWithCustomError(s,'InvalidPayment');
+      expect(await tok.balanceOf(buyer.address)).to.equal(3000000);
+    }
+    expect(await s.quoteDepositFee(...terms(u,2500000),buyer.address)).to.be.gte(0);
   });
 });

@@ -152,6 +152,10 @@ contract OmnichainEscrowSpoke is CCIPReceiver, ILocalSpoke, Ownable2Step, Pausab
         return token == address(usdcToken);
     }
 
+    function _validDepositAmount(address, uint256 amount) internal view virtual returns (bool) {
+        return amount > 0;
+    }
+
     function deriveGlobalPaymentId(
         address token,
         bytes32 localPaymentId,
@@ -428,7 +432,7 @@ contract OmnichainEscrowSpoke is CCIPReceiver, ILocalSpoke, Ownable2Step, Pausab
             deedLauncherId == bytes32(0) ||
             vaultLauncherId == bytes32(0) ||
             destinationPuzzle == bytes32(0) ||
-            amount == 0 ||
+            !_validDepositAmount(token, amount) ||
             quantity == 0 ||
             quantity > MAX_DELIVERY_QUANTITY ||
             quoteExpiresAt <= block.timestamp ||
